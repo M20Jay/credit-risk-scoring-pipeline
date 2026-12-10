@@ -1,0 +1,30 @@
+Data loaded: (252971, 75)
+Data cleaned: (252971, 56)
+Categoricals encoded ✅
+Features built ✅
+Shape after feature engineering: (252971, 79)
+Total features: 40
+
+loans with a missing cash figure: 0
+
+SANITY CHECK: average profit per loan, in US dollars
+year      repaid loans   avg profit   defaulted loans   avg profit
+2012            41,479        2,433             8,084       -6,000
+2013            56,396        2,272            14,836       -7,562
+
+From 2012: a repaid loan earns about $2,433, a defaulted loan loses about $6,000.
+Break-even default probability = 2,433 / (2,433 + 6,000) = 0.288
+
+RESULTS ON 2013  (71,232 loans, thresholds chosen on 2012)
+rule                             thresh approved% default% of    profit  per loan   gain vs approve-all
+                                                     approved      ($m)       ($)       ($m, 95% range)
+approve everyone                  1.010     100.0        20.8      16.0       224   +0.0 (-0.0 to +0.0)
+catch 65% (original rule)         0.163      49.0        11.9      26.9       769 +10.9 (+8.6 to +13.2)
+break-even                        0.288      82.3        17.3      28.4       484+12.4 (+10.9 to +14.1)
+best on 2012                      0.385      93.5        19.3      23.5       352   +7.5 (+6.4 to +8.6)
+best on 2013 (hindsight)          0.230      70.2        15.3      30.4       609+14.5 (+12.7 to +16.5)
+
+A loan is declined when its predicted default probability >= the threshold.
+A declined loan is worth zero. 'gain vs approve-all' = money saved by the declines.
+Profit = cash back minus cash lent. It ignores funding and servicing costs and
+payment timing, and the newest loans have incomplete outcomes.
