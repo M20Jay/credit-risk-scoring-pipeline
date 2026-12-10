@@ -1,183 +1,48 @@
-# Week 5 — Credit Risk Scoring Pipeline
+# Credit Risk Scoring Pipeline
 
-**Author:** Martin James Ng'ang'a | [github.com/M20Jay](https://github.com/M20Jay)  
-**Status:** ✅ Week 5 of 30 — original build complete (May 2026); rigour re-run complete (December 2026)  
-**Stack:** XGBoost · SHAP · DVC · RFM · FastAPI · PostgreSQL · Grafana · Docker · Render
+![tests](https://github.com/M20Jay/credit-risk-scoring-pipeline/actions/workflows/tests.yml/badge.svg)
 
----
+Estimates the probability that a loan will default, and serves it through a FastAPI service with PostgreSQL logging and a Grafana dashboard. The model was evaluated the way a bank would test it: trained on the past, calibrated on a later year, and scored **once** on a year it had never seen.
 
-## Live API
+**Stack:** XGBoost · scikit-learn · SHAP · FastAPI · PostgreSQL · Grafana · Docker · DVC · pytest · GitHub Actions
 
-**Documentation:** https://martin-mlops.com/credit/docs
+## What it does
+- Scores each loan application with a calibrated **probability of default** and a recommendation (approve or decline) at a chosen threshold.
+- Returns a **propensity score**, defined here as 1 minus the default probability, and a **customer segment** from proxy RFM features (recency, frequency and monetary stand-ins, since the data has no transaction history).
+- Stores every prediction in PostgreSQL, which Grafana charts.
+- SHAP summary and waterfall plots (offline, in `screenshots/`) show which features drive the scores.
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| /health | GET | API health check |
-| /assess | POST | Credit risk + propensity scoring |
-| /segment | POST | RFM customer segment |
+## Results
+Sealed test: loans issued in 2014 (68,694 loans), never used for training, calibration or choosing a threshold.
 
----
-
-## Business Problem
-
-A bank needs to answer three questions simultaneously for every customer:
-
-1. **Will they default on a loan?** — Credit risk score
-2. **Will they accept a loan offer?** — Propensity score
-3. **How valuable are they?** — RFM customer segment
-
-This API answers all three in one call — with SHAP explainability for every decision.
-
-
-## Where This Fits
-
-A probability-of-default score is not a lending decision. It's one input into a much larger system:
-
-- **Underwriting / policy engine** — the score combines with hard rules a credit team already set (debt-to-income caps, loan-to-value limits). The model feeds the rules engine, doesn't decide alone.
-- **Risk-based pricing engine** — the score determines the interest rate offered, not just approve/deny. This is a revenue decision, not just a risk one.
-- **Loan Origination System (LOS)** — the score plugs into the actual system bank staff use to process applications end to end.
-- **Basel III — Risk-Weighted Assets** — every loan's risk score feeds how much capital the bank must legally hold in reserve against it.
-- **Credit bureau reporting** — in Kenya, CRB. The outcome affects the applicant's future credit history everywhere else.
-- **Feedback loop** — the actual repayment outcome, months later, becomes the new label that retrains the model.
-
-This API owns the scoring stage. It's explicitly designed to hand off cleanly into the four stages above it.
-
----
-
-
-## Dataset
-
-📁 LendingClub — 421MB — real loan application data
-
----
-
-## Rigour re-run (December 2026)
-
-The original build (further down) split the data randomly. I re-evaluated the same model design by time: trained on loans issued 2007–2012, calibrated on 2013, and scored **once** on 2014, which the model had never seen.
-
-| Sealed test, loans issued in 2014 (68,694 loans) | Result |
+| Measure | Result |
 |---|---|
-| ROC-AUC | 0.694 (95% range 0.690–0.699) |
+| ROC-AUC | **0.694** (95% range 0.690–0.699) |
 | PR-AUC | 0.352 (a random guess scores 0.204) |
 | Predicted vs actual default rate | 20.5% vs 20.4% |
 | Defaulters caught by the "catch 65%" rule | 64.6% |
 
-**What I found**
+What the evaluation found:
 - A random split flattered the model a little: ROC-AUC 0.706 on a random split against 0.688 when scored on a later year.
-- ADASYN did not help, so the re-run drops it.
-- The raw scores are far too high (average 46% against a real 15.9%), so calibration is required. A calibrator fitted on 2012 under-predicted 2013 risk by about 2 points; calibrating on the latest year fixed it (2014 gap −0.2 points).
-- Two threshold rules both beat approving everyone in the comparison. The break-even rule I froze as the headline did **not** beat the older "catch 65%" rule.
+- The raw model scores are far too high (an average of 46% against a real 15.9%), so calibration is required. A calibrator fitted on 2012 under-predicted 2013 risk by about 2 points; calibrating on the latest year fixed it (2014 gap −0.2 points).
+- ADASYN oversampling did not help, so the re-evaluation drops it.
+- Two threshold rules both beat approving everyone. The break-even rule I froze as the headline did **not** beat the older "catch 65%" rule.
 - A check by state found uneven calibration in 7 of 22 states. It is a limitation to monitor, not proof of unfair treatment.
 
-**Limits.** US loans from 2007–2015. Outcomes for newer loans are incomplete, so the dollar figures only compare rules. The API code in this repo still loads the original May 2026 model. Full detail is in [MODEL_CARD.md](MODEL_CARD.md). 22 tests run on every push (`python -m pytest tests -q`).
+The full detail, limits and known issues are in [MODEL_CARD.md](MODEL_CARD.md).
 
----
+## Live API
+> **Temporarily offline** while I renew the hosting (back by the end of December). The same API runs locally with `docker compose up --build` (see "Run it" below).
 
-*The sections below describe the original build (May 2026), which used a random split.*
+Documentation: https://martin-mlops.com/credit/docs
 
-## Week 5 Daily Progress
+| Endpoint | Method | Description |
+|---|---|---|
+| `/health` | GET | Health check |
+| `/assess` | POST | Default probability, propensity score and recommendation |
+| `/segment` | POST | Customer segment |
 
-| Day | Task | Status |
-|-----|------|--------|
-| Day 1 | EDA — loan.csv, target variable, distributions | ✅ Complete |
-| Day 2 | XGBoost + calibration + ADASYN + threshold | ✅ Complete |
-| Day 3 | src/ modular structure + SHAP explainability | ✅ Complete |
-| Day 4 | Propensity scoring + RFM segmentation + DVC | ✅ Complete |
-| Day 5 | FastAPI — /health, /assess, /segment endpoints | ✅ Complete |
-| Day 6 | Docker + PostgreSQL + Grafana dashboard | ✅ Complete |
-| Day 7 | Render deployment + README + LinkedIn post | ✅ Complete |
-
----
-
-## Day 1 Key Findings
-
-| Finding | Detail |
-|---------|--------|
-| Total dataset | 887,379 loans — 74 features |
-| Modelling dataset | 252,971 loans — Fully Paid and Charged Off only |
-| Default rate | 17.9% — moderate class imbalance |
-| Strongest predictor | Loan grade — A=5% default, G=42% default |
-| File format | Converted CSV 421MB → Parquet 36MB — 11x smaller |
-| New features | dti_clean · credit_history_years · loan_to_income |
-
----
-
-## Day 2 Key Findings
-
-| Metric | Result |
-|--------|--------|
-| Best model | XGBoost — ROC-AUC 0.703 |
-| Optimal threshold | 0.183 — business driven |
-| Recall on defaulters | 65% — met requirement |
-| False negatives | 3,164 missed defaulters |
-| False positives | 14,760 wrongly declined |
-| ADASYN applied | 27,149 → 135,353 minority samples |
-| Model saved | models/credit_risk_model.pkl |
-
----
-
-## Day 3 Key Findings
-
-| Item | Detail |
-|------|--------|
-| Structure | Modular src/ — preprocessing, features, models |
-| SHAP | Summary and waterfall plots generated |
-| ROC-AUC | 0.703 on held-out test set |
-| Threshold | 0.183 — business driven |
-| Screenshots | confusion_matrix · shap_summary · shap_waterfall |
-
----
-
-## Day 4 Key Findings
-
-| Item | Detail |
-|------|--------|
-| Propensity | Mean propensity score 0.821 on test set |
-| RFM | Proxy features — recency, frequency, monetary |
-| RFM Segments | Platinum, Gold, Silver, At Risk via KMeans |
-| DVC | Tracking models/ and data/ artifacts |
-| Limitation | RFM uses proxy features — no transaction history |
-
----
-
-## Day 5 Key Findings
-
-| Item | Detail |
-|------|--------|
-| Endpoints | GET /health · POST /assess · POST /segment |
-| Structure | Modular — routes/ · schemas/ · utils.py |
-| Schemas | LoanApplication · AssessResponse · SegmentResponse |
-| utils.py | Shared feature engineering — DRY principle |
-| Docs | Auto-generated at /docs — Swagger UI |
-| Status | All endpoints tested and returning responses |
-
----
-
-## Day 6 Key Findings
-
-| Item | Detail |
-|------|--------|
-| Docker | API + PostgreSQL + Grafana — all containerised |
-| PostgreSQL | Stores every prediction — loan_amnt, grade, default_prob, RFM |
-| Grafana | 6 panels — total predictions, decline rate, approve vs decline, avg default prob, avg loan amount, time series |
-| RFM Storage | rfm_recency · rfm_frequency · rfm_monetary stored per prediction |
-| Screenshots | grafana_dashboard_full · grafana_piechart |
-
----
-
-## Day 7 Key Findings
-
-| Item | Detail |
-|------|--------|
-| Deployment | Render — Docker runtime |
-| Live URL | https://martin-mlops.com/credit/docs |
-| Health check | /health returning 200 OK live |
-| Assess endpoint | /assess returning predictions live |
-| Threshold | 0.183 — consistent local and production |
-
----
-
-## Sample API Response
+Example response from `/assess` (original model, May 2026):
 
 ```json
 {
@@ -190,36 +55,82 @@ The original build (further down) split the data randomly. I re-evaluated the sa
 }
 ```
 
----
+**Note:** the API code in this repo still loads the original May 2026 model. The model evaluated above was trained for the re-evaluation and has not replaced it yet.
 
-## Stack
+## How it works
+```
+LendingClub data ─► cleaning and features ─► XGBoost ─► Platt calibration ─► threshold ─► FastAPI ─► PostgreSQL ─► Grafana
+```
+- **Data:** LendingClub loans issued 2007–2015. The 252,971 loans that ended as Fully Paid or Charged Off are used (17.9% defaulted). Features are known at application time (loan amount, interest rate, income, debt-to-income, credit history, grade, purpose, home ownership and similar), 40 in all.
+- **Evaluation:** train on loans issued 2007–2012, calibrate and set thresholds on 2013, sealed test on 2014 (scored once, with the script refusing to run again), 2015 shown apart because its outcomes are incomplete. A monitoring rule recalibrates when the predicted default rate drifts more than a point from the actual one, and retrains only when ranking quality falls.
 
-| Tool | Purpose |
-|------|---------|
-| XGBoost | Credit risk and propensity models |
-| SHAP | Explainability — why each decision was made |
-| DVC | Data version control |
-| RFM | Customer segmentation — Recency, Frequency, Monetary |
-| FastAPI | Serves all three models in one API call |
-| PostgreSQL | Stores every prediction with timestamp |
-| Grafana | Live monitoring dashboard — 6 panels |
-| Docker | Containerisation — API + PostgreSQL + Grafana |
-| Render | Deployment — live production URL |
+## Project structure
+```
+.
+├── api/                  FastAPI service: routes, schemas, helpers
+├── configs/model.yaml    model and training settings
+├── data/loan/            LendingClub data (Parquet)
+├── models/               saved model, imputer and threshold (DVC pointer files alongside)
+├── notebooks/            exploration and the original model training
+├── notes/                build notes from the original May 2026 work
+├── reports/              saved output of each evaluation step
+├── scripts/              evaluation steps 1 to 5
+├── src/
+│   ├── data/             loading, cleaning, database
+│   ├── features/         feature engineering
+│   ├── models/           training and evaluation (original build)
+│   └── evaluation/       calibration, thresholds, monitoring rules, profit calculations
+├── tests/                22 unit tests
+├── Dockerfile, docker-compose.yml
+├── MODEL_CARD.md
+└── requirements.txt, requirements-dev.txt
+```
 
----
+## Run it
+**Tests and evaluation scripts.** Tested on Python 3.12 (the pinned scikit-learn 1.4.2 does not support Python 3.13).
 
-## Why SHAP Matters for Banking
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest tests -q
+python scripts/02_calibrate_and_monitor.py
+```
 
-Regulators require banks to explain every loan decision.  
-Feature importance tells you what matters globally.  
-SHAP tells you **why this specific customer was declined**.
+| Step | Script | Saved output |
+|---|---|---|
+| 1 Random vs time split (slow: includes ADASYN) | `scripts/01_random_vs_time.py` | printed only |
+| 2 Calibration and 2013 by quarter | `scripts/02_calibrate_and_monitor.py` | `reports/step2_output.txt` |
+| 3 Loan length and the monitoring rule | `scripts/03_term_gap_and_rule.py` | `reports/step3_output.txt` |
+| 4 Profit-based thresholds | `scripts/04_profit_threshold.py` | `reports/step4_output.txt` |
+| 5 Sealed test | `scripts/05_sealed_test.py` | `reports/step5_sealed_test.txt` |
 
----
+Run the scripts from the repo root. Step 5 was run once and its result is saved, so the script will not score the sealed test again.
 
-## Project Structure
+**The API, with PostgreSQL and Grafana, through Docker.**
 
-![Project Structure](screenshots/project_structure.png)
+```bash
+docker compose up --build
+```
 
----
+The API is then at http://localhost:8000/docs, PostgreSQL on port 5432 and Grafana at http://localhost:3000. The database and Grafana passwords in `docker-compose.yml` are local development defaults and must be changed for any real deployment. The API loads the files in `models/` at startup and needs the database, so it cannot start without it.
 
-*Building from Nairobi. Deployed to the world. 🇰🇪*
+## Where this fits
+A probability-of-default score is not a lending decision. It is one input into a larger system:
+
+- **Underwriting and policy engine:** the score combines with hard rules a credit team already set (debt-to-income caps, loan-to-value limits). The model feeds the rules engine and does not decide alone.
+- **Risk-based pricing:** the score can set the interest rate offered, not just approve or decline.
+- **Loan origination system:** the score plugs into the system staff use to process applications end to end.
+- **Capital (Basel):** risk estimates feed how much capital a bank holds against a loan.
+- **Credit bureau reporting:** in Kenya, CRB. The outcome affects the applicant's future credit history.
+- **Feedback loop:** actual repayment outcomes, months later, become the new labels that retrain the model.
+
+This project covers the scoring stage only.
+
+## Limitations
+- US peer-to-peer loans from 2007–2015. Nothing here shows how the model would behave on Kenyan borrowers.
+- Outcomes for newer loans are incomplete, so the dollar comparisons between decision rules compare rules and are not real profit.
+- The data has no age or gender, so fairness was only checked by location.
+- The RFM segment uses proxy features and was not assessed in the re-evaluation.
+
+## Author
+Martin James Ng'ang'a · [github.com/M20Jay](https://github.com/M20Jay) · Nairobi, Kenya
