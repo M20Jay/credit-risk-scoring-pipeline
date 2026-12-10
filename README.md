@@ -1,7 +1,7 @@
 # Week 5 — Credit Risk Scoring Pipeline
 
 **Author:** Martin James Ng'ang'a | [github.com/M20Jay](https://github.com/M20Jay)  
-**Status:** ✅ Week 5 of 15 — Complete  
+**Status:** ✅ Week 5 of 30 — original build complete (May 2026); rigour re-run complete (December 2026)  
 **Stack:** XGBoost · SHAP · DVC · RFM · FastAPI · PostgreSQL · Grafana · Docker · Render
 
 ---
@@ -50,6 +50,30 @@ This API owns the scoring stage. It's explicitly designed to hand off cleanly in
 📁 LendingClub — 421MB — real loan application data
 
 ---
+
+## Rigour re-run (December 2026)
+
+The original build (further down) split the data randomly. I re-evaluated the same model design by time: trained on loans issued 2007–2012, calibrated on 2013, and scored **once** on 2014, which the model had never seen.
+
+| Sealed test, loans issued in 2014 (68,694 loans) | Result |
+|---|---|
+| ROC-AUC | 0.694 (95% range 0.690–0.699) |
+| PR-AUC | 0.352 (a random guess scores 0.204) |
+| Predicted vs actual default rate | 20.5% vs 20.4% |
+| Defaulters caught by the "catch 65%" rule | 64.6% |
+
+**What I found**
+- A random split flattered the model a little: ROC-AUC 0.706 on a random split against 0.688 when scored on a later year.
+- ADASYN did not help, so the re-run drops it.
+- The raw scores are far too high (average 46% against a real 15.9%), so calibration is required. A calibrator fitted on 2012 under-predicted 2013 risk by about 2 points; calibrating on the latest year fixed it (2014 gap −0.2 points).
+- Two threshold rules both beat approving everyone in the comparison. The break-even rule I froze as the headline did **not** beat the older "catch 65%" rule.
+- A check by state found uneven calibration in 7 of 22 states. It is a limitation to monitor, not proof of unfair treatment.
+
+**Limits.** US loans from 2007–2015. Outcomes for newer loans are incomplete, so the dollar figures only compare rules. The API code in this repo still loads the original May 2026 model. Full detail is in [MODEL_CARD.md](MODEL_CARD.md). 22 tests run on every push (`python -m pytest tests -q`).
+
+---
+
+*The sections below describe the original build (May 2026), which used a random split.*
 
 ## Week 5 Daily Progress
 
