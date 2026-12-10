@@ -32,6 +32,8 @@ What the evaluation found:
 The full detail, limits and known issues are in [MODEL_CARD.md](MODEL_CARD.md).
 
 ## Live API
+> **Temporarily offline** while I renew the hosting (back by the end of December). The same API runs locally with `docker compose up --build` (see "Run it" below).
+
 Documentation: https://martin-mlops.com/credit/docs
 
 | Endpoint | Method | Description |
