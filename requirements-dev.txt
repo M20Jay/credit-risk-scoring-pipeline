@@ -1,0 +1,10 @@
+# Environment for the tests and the evaluation scripts.
+# Tested on Python 3.12. Install with:  pip install -r requirements-dev.txt
+#
+# These pins are needed because requirements.txt leaves numpy and pandas unpinned.
+# A fresh install then gets NumPy 2, and shap==0.45.0 fails to import with it.
+-r requirements.txt
+numpy==1.26.4
+pandas==2.2.2
+pyarrow==14.0.2
+pytest==7.4.4
