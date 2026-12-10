@@ -1,0 +1,45 @@
+Data loaded: (252971, 75)
+Data cleaned: (252971, 56)
+Categoricals encoded ✅
+Features built ✅
+Shape after feature engineering: (252971, 79)
+Total features: 40
+
+A) LOAN LENGTH
+share of loans that are 60-month, and their default rate:
+   2011: 60-month share  28.3%   default rate: 36-month  10.6%, 60-month  30.6%
+   2012: 60-month share  12.6%   default rate: 36-month  13.5%, 60-month  35.9%
+   2013: 60-month share  21.8%   default rate: 36-month  17.6%, 60-month  32.2%
+
+Current model (term is NOT a feature), scored on 2013:
+                               loans  actual%   pred%     gap  ROC-AUC     95% range
+2013, all loans               71,232     20.8    18.6    +2.2    0.681   0.676-0.686
+2013, 36-month loans          55,681     17.6    15.8    +1.8    0.667   0.661-0.673
+2013, 60-month loans          15,551     32.2    28.8    +3.5    0.622   0.613-0.630
+
+"What if" the model also knew the loan length (a diagnostic, not a decision):
+                               loans  actual%   pred%     gap  ROC-AUC     95% range
+2013, all loans               71,232     20.8    18.9    +2.0    0.679   0.674-0.684
+2013, 36-month loans          55,681     17.6    14.7    +2.9    0.663   0.657-0.668
+2013, 60-month loans          15,551     32.2    33.6    -1.4    0.624   0.615-0.632
+gap = actual minus predicted, in points. Positive = the model under-predicts risk.
+
+B) THE RULE, applied to each quarter of 2013 (current model)
+recalibrate if |gap| > 1 point and its 95% range excludes zero;
+retrain if the upper 95% AUC bound < 0.65; judged only with >= 100 defaulters; needs 2 blocks in a row.
+block        loans defaults         gap (95% range)  AUC upper  recalibrate?  retrain?
+2013Q1      14,981    2,900     +1.9 (+1.3 to +2.5)      0.687           yes        no
+2013Q2      17,440    3,858     +2.8 (+2.2 to +3.4)      0.694           yes        no
+2013Q3      18,910    4,073     +2.5 (+1.9 to +3.0)      0.686           yes        no
+2013Q4      19,901    4,005     +1.6 (+1.1 to +2.2)      0.689           yes        no
+-> recalibrate rule triggers: after 2013Q2
+-> retrain rule triggers:     never
+
+C) RECALIBRATE on Q1+Q2 2013 loans, then check Q3 and Q4 (same model, new calibrator)
+   Caveat: in real life the outcomes of the newest loans arrive months late, so this
+   is the best case for how quickly a recalibration could be done.
+                               loans  actual%   pred%     gap  ROC-AUC     95% range
+2013Q3, 2012 calibrator       18,910     21.5    19.1    +2.5    0.678   0.670-0.686
+2013Q3, recalibrated          18,910     21.5    21.4    +0.1    0.678   0.670-0.686
+2013Q4, 2012 calibrator       19,901     20.1    18.5    +1.6    0.681   0.674-0.689
+2013Q4, recalibrated          19,901     20.1    20.8    -0.7    0.681   0.674-0.689

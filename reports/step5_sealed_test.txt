@@ -1,0 +1,74 @@
+SEALED TEST - FROZEN BEFORE SCORING
+trained on 87,288 loans issued 2007-2012; calibrated on 71,232 loans issued 2013
+2013: a repaid loan earned $2,272 on average, a defaulted loan lost $7,562
+break-even threshold = 2,272 / (2,272 + 7,562) = 0.231   (headline rule)
+'catch 65%' threshold from 2013 = 0.209
+
+====================================================================================================
+SEALED TEST: loans issued in 2014
+====================================================================================================
+2014: 68,694 loans, 13,981 defaults (20.4%)
+  predicted default rate     20.5%   gap (actual - predicted) -0.2 points (95% range -0.5 to +0.1)
+  ROC-AUC                    0.694   (95% range 0.690-0.699)
+  PR-AUC                     0.352   (a random guess scores 0.204)
+  Brier score                0.1496   (predicting the 2013 rate for everyone: 0.1621; lower is better)
+
+rule                         thresh approved% default% of  declined defaulters%   profit     gain vs approve-all
+                                                 approved              (recall)     ($m)         ($m, 95% range)
+approve everyone              1.010     100.0        20.4                   0.0    -59.8     +0.0 (-0.0 to +0.0)
+break-even (headline)         0.231      64.8        13.6                  56.8     -9.0  +50.9 (+48.8 to +53.2)
+catch 65% (original rule)     0.209      58.0        12.4                  64.6     -4.6  +55.3 (+53.0 to +57.4)
+
+MONITORING RULE (step 3) applied to each 2014 quarter
+block        loans defaults         gap (95% range)  AUC upper  recalibrate?  retrain?
+2014Q1      18,494    3,807     -0.2 (-0.8 to +0.3)      0.692            no        no
+2014Q2      18,438    3,912     +0.5 (-0.1 to +1.0)      0.701            no        no
+2014Q3      16,410    3,395     +0.1 (-0.5 to +0.7)      0.707            no        no
+2014Q4      15,352    2,867     -1.2 (-1.8 to -0.6)      0.720            no        no
+-> recalibrate rule triggers: never
+-> retrain rule triggers:     never
+
+BY STATE (2014, states with at least 1,000 loans), break-even rule
+state     loans  approved%  actual%   pred%     gap   * = 95% range excludes 0
+OH        2,137       56.8     22.4    22.3   +0.0 
+TN        1,032       60.4     25.9    21.6   +4.3*
+IN        1,192       60.6     23.7    21.8   +1.8 
+PA        2,291       60.8     23.3    21.4   +1.9*
+NC        1,925       61.4     22.0    21.6   +0.4 
+MO        1,078       61.9     23.7    21.5   +2.2 
+MI        1,800       62.0     21.4    21.4   -0.0 
+MN        1,264       62.7     22.9    21.2   +1.8 
+FL        4,621       63.0     22.1    21.0   +1.1 
+NV        1,044       63.5     21.0    21.0   +0.0 
+VA        2,076       63.9     21.2    20.3   +0.9 
+GA        2,173       64.1     19.1    20.6   -1.5 
+NY        5,409       65.3     23.0    20.4   +2.6*
+CO        1,609       65.5     14.9    20.1   -5.3*
+WA        1,590       65.7     18.1    20.5   -2.4*
+AZ        1,710       66.5     19.0    20.2   -1.2 
+IL        2,501       66.9     19.0    19.9   -1.0 
+MD        1,630       67.2     20.6    19.8   +0.7 
+NJ        2,468       67.5     19.8    19.7   +0.1 
+CA       11,062       67.7     18.7    19.8   -1.1*
+MA        1,522       69.3     19.8    19.0   +0.8 
+TX        5,318       69.7     17.8    19.2   -1.4*
+lowest approval rate 56.8% (OH), highest 69.7% (TX); lowest/highest = 0.81
+correlation between a state's approval rate and its actual default rate: -0.69  (strongly negative = approvals follow real risk)
+states whose calibration gap excludes zero: 7 of 22
+State is a location variable, not a protected group. This data has no age or gender.
+
+====================================================================================================
+2015 (NOT a test: most loans issued this year had not finished, so only the
+ones that ended early are in the data and the default rate looks artificially low)
+====================================================================================================
+2015: 25,757 loans, 2,773 defaults (10.8%)
+  predicted default rate     20.0%   gap (actual - predicted) -9.2 points (95% range -9.6 to -8.8)
+  ROC-AUC                    0.685   (95% range 0.673-0.695)
+  PR-AUC                     0.196   (a random guess scores 0.108)
+  Brier score                0.1033   (predicting the 2013 rate for everyone: 0.1062; lower is better)
+
+rule                         thresh approved% default% of  declined defaulters%   profit     gain vs approve-all
+                                                 approved              (recall)     ($m)         ($m, 95% range)
+approve everyone              1.010     100.0        10.8                   0.0    -22.9     +0.0 (-0.0 to +0.0)
+break-even (headline)         0.231      67.0         7.0                  56.7     -7.0  +15.9 (+14.7 to +17.0)
+catch 65% (original rule)     0.209      60.3         6.5                  63.7     -5.9  +17.0 (+15.8 to +18.2)
